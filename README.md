@@ -369,7 +369,7 @@ The Rust API provides comprehensive endpoints organized by category:
 - `GET /pumpfun/trending` - Trending meme tokens
 - `GET /pumpfun/token/{mint}` - Token details
 - `GET /pumpfun/market-summary` - Market overview
-- `GET /pumpfun/search/{query}` - Token search
+- `GET /pumpfun/search?query={query}&limit=20` - Token search (query: 1–100 UTF-8 bytes; limit: 1–100)
 - `GET /pumpfun/new-tokens` - Newly launched tokens
 - `GET /pumpfun/top-gainers` - Top gaining tokens
 - `GET /pumpfun/top-losers` - Top losing tokens

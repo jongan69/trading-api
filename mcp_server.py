@@ -1182,8 +1182,8 @@ class TradingApiMcpServer:
         query = args["query"]
         limit = args.get("limit", 20)
         
-        params = {"limit": limit}
-        data = await self._make_api_request(f"/pumpfun/search/{query}", params)
+        params = {"query": query, "limit": limit}
+        data = await self._make_api_request("/pumpfun/search", params)
         
         response = {
             "success": True,

@@ -18,15 +18,34 @@ async fn not_found_is_structured_error() {
     assert_eq!(body["code"], "NOT_FOUND");
 }
 
-/// Deterministic: pumpfun endpoints return 501.
+/// Route and validation contract, without accessing DexScreener.
 #[tokio::test]
-#[ignore = "tracked in #10: Pump.fun routes currently return 404"]
-async fn pumpfun_returns_not_implemented() {
+async fn pumpfun_routes_are_mounted_once_and_validate_inputs() {
     let (base, _h) = common::spawn_app().await;
-    for path in ["/pumpfun/trending", "/pumpfun/market-summary", "/pumpfun/search"] {
-        let res = reqwest::get(format!("{base}{path}")).await.unwrap();
-        assert_eq!(res.status(), 501, "expected 501 for {path}");
+    let client = reqwest::Client::new();
+    for path in [
+        "/pumpfun/trending", "/pumpfun/market-summary", "/pumpfun/search",
+        "/pumpfun/token/example", "/pumpfun/bonding-curve/example",
+        "/pumpfun/new-tokens", "/pumpfun/top-gainers", "/pumpfun/top-losers",
+    ] {
+        // A non-GET method proves the route exists without invoking its handler.
+        let res = client.post(format!("{base}{path}")).send().await.unwrap();
+        assert_eq!(res.status(), 405, "expected 405 for {path}");
     }
+    for path in [
+        "/pumpfun/search", "/pumpfun/search?query=%20",
+        "/pumpfun/trending?limit=0", "/pumpfun/market-summary?limit=101",
+        "/pumpfun/new-tokens?limit=18446744073709551615",
+        "/pumpfun/top-gainers?limit=101", "/pumpfun/top-losers?limit=101",
+        "/pumpfun/token/invalid", "/pumpfun/bonding-curve/invalid",
+    ] {
+        let res = client.get(format!("{base}{path}")).send().await.unwrap();
+        assert_eq!(res.status(), 400, "expected 400 for {path}");
+        let body: serde_json::Value = res.json().await.unwrap();
+        assert_eq!(body["code"], "BAD_REQUEST");
+    }
+    let res = client.get(format!("{base}/pumpfun/pumpfun/trending")).send().await.unwrap();
+    assert_eq!(res.status(), 404, "duplicated route prefix must not be mounted");
 }
 
 #[tokio::test]

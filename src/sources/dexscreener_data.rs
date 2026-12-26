@@ -210,9 +210,14 @@ fn pair_to_token_pair(p: &DexPair) -> SolanaTokenPair {
 }
 
 async fn dex_fetch(path: &str) -> Result<Vec<DexPair>, String> {
-    let url = format!("{DEX_BASE}{path}");
+    let url = reqwest::Url::parse(&format!("{DEX_BASE}{path}"))
+        .map_err(|e| format!("Invalid DexScreener URL: {e}"))?;
+    dex_fetch_url(url).await
+}
+
+async fn dex_fetch_url(url: reqwest::Url) -> Result<Vec<DexPair>, String> {
     let client = crate::http::shared_client();
-    let resp = client.get(&url).send().await.map_err(|e| format!("DexScreener request failed: {e}"))?;
+    let resp = client.get(url).send().await.map_err(|e| format!("DexScreener request failed: {e}"))?;
 
     if !resp.status().is_success() {
         return Err(format!("DexScreener returned {}", resp.status()));
@@ -226,9 +231,14 @@ async fn dex_fetch(path: &str) -> Result<Vec<DexPair>, String> {
 
 // ── Public API ────────────────────────────────────────────────
 
+fn search_url(query: &str) -> Result<reqwest::Url, String> {
+    reqwest::Url::parse_with_params(&format!("{DEX_BASE}/latest/dex/search"), [("q", query)])
+        .map_err(|e| format!("Invalid DexScreener search URL: {e}"))
+}
+
 /// Search Solana tokens by name or symbol.
 pub async fn search_tokens(query: &str, limit: usize) -> Result<Vec<SolanaTokenPair>, String> {
-    let pairs = dex_fetch(&format!("/latest/dex/search?q={query}")).await?;
+    let pairs = dex_fetch_url(search_url(query)?).await?;
     Ok(pairs.iter()
         .filter(|p| p.chainId == "solana")
         .take(limit)
@@ -337,4 +347,22 @@ pub async fn get_token_profile(token_address: &str) -> Result<Option<TokenProfil
             url: l.url,
         }).collect(),
     }))
+}
+#[cfg(test)]
+mod search_url_tests {
+    use super::*;
+
+    #[test]
+    fn query_is_one_encoded_parameter_on_fixed_host() {
+        let query = "a&limit=100# /? café";
+        let url = search_url(query).unwrap();
+        assert_eq!(url.scheme(), "https");
+        assert_eq!(url.host_str(), Some("api.dexscreener.com"));
+        assert_eq!(url.path(), "/latest/dex/search");
+        assert_eq!(url.fragment(), None);
+        let params: Vec<_> = url.query_pairs().collect();
+        assert_eq!(params.len(), 1);
+        assert_eq!(params[0].0, "q");
+        assert_eq!(params[0].1, query);
+    }
 }

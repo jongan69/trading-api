@@ -172,7 +172,7 @@ pub fn build_app(state: state::AppState) -> Router {
         .nest("/solana", routes::solana::router(state.clone()))
         .merge(routes::solana_dex::router())
         .nest("/hyperliquid", routes::hyperliquid::router(state.clone()))
-        .nest("/pumpfun", routes::pumpfun::router())
+        .merge(routes::pumpfun::router())
         .merge(SwaggerUi::new("/docs").url("/openapi.json", openapi))
         .fallback(not_found_handler)
         .layer(rate_limit_layer)
