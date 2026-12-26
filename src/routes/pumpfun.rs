@@ -27,6 +27,24 @@ pub struct PumpFunTrendingResponse {
     pub total_tokens: usize,
 }
 
+const MAX_LIMIT: usize = 100;
+
+impl PumpFunQuery {
+    fn checked_limit(&self, default: usize) -> Result<usize, ApiError> {
+        let limit = self.limit.unwrap_or(default);
+        if !(1..=MAX_LIMIT).contains(&limit) {
+            return Err(ApiError::BadRequest(format!("limit must be between 1 and {MAX_LIMIT}")));
+        }
+        Ok(limit)
+    }
+}
+
+// Accept only a syntactically valid Solana base58 address in a URL path.
+fn valid_token_address(address: &str) -> bool {
+    (32..=44).contains(&address.len())
+        && address.bytes().all(|b| b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(&b))
+}
+
 pub fn router() -> Router {
     Router::new()
         .route("/pumpfun/trending", get(get_trending_pumpfun))
@@ -44,7 +62,7 @@ fn ts() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPO
 /// Get trending pump.fun tokens from DexScreener.
 #[utoipa::path(get, path = "/pumpfun/trending", tag = "pumpfun")]
 pub async fn get_trending_pumpfun(Query(q): Query<PumpFunQuery>) -> Result<impl IntoResponse, ApiError> {
-    let limit = q.limit.unwrap_or(20);
+    let limit = q.checked_limit(20)?;
     let tokens = dexscreener_data::get_pumpfun_tokens(limit).await
         .map_err(|e| ApiError::Upstream(e))?;
     let total = tokens.len();
@@ -59,8 +77,8 @@ pub async fn get_trending_pumpfun(Query(q): Query<PumpFunQuery>) -> Result<impl 
 /// Get pump.fun token info by contract address.
 #[utoipa::path(get, path = "/pumpfun/token/{address}", tag = "pumpfun")]
 pub async fn get_token_info(Path(address): Path<String>) -> Result<impl IntoResponse, ApiError> {
-    if address.len() < 32 || address.len() > 44 {
-        return Err(ApiError::BadRequest("Invalid address length".into()));
+    if !valid_token_address(&address) {
+        return Err(ApiError::BadRequest("Invalid Solana token address".into()));
     }
     let pairs = dexscreener_data::get_token_pairs(&address).await
         .map_err(|e| ApiError::Upstream(e))?;
@@ -75,12 +93,12 @@ pub async fn get_token_info(Path(address): Path<String>) -> Result<impl IntoResp
 /// Search pump.fun tokens by name/symbol.
 #[utoipa::path(get, path = "/pumpfun/search", tag = "pumpfun")]
 pub async fn search_tokens(Query(q): Query<PumpFunQuery>) -> Result<impl IntoResponse, ApiError> {
-    let query = q.query.unwrap_or_default();
-    let limit = q.limit.unwrap_or(20);
-    if query.is_empty() {
-        return Err(ApiError::BadRequest("query parameter required".into()));
+    let limit = q.checked_limit(20)?;
+    let query = q.query.as_deref().unwrap_or_default().trim();
+    if query.is_empty() || query.len() > 100 {
+        return Err(ApiError::BadRequest("query parameter must contain 1 to 100 bytes".into()));
     }
-    let tokens = dexscreener_data::search_tokens(&query, limit).await
+    let tokens = dexscreener_data::search_tokens(query, limit).await
         .map_err(|e| ApiError::Upstream(e))?;
     Ok((StatusCode::OK, Json(PumpFunResponse {
         success: true,
@@ -93,7 +111,7 @@ pub async fn search_tokens(Query(q): Query<PumpFunQuery>) -> Result<impl IntoRes
 /// Market summary — trending + volume + gainers.
 #[utoipa::path(get, path = "/pumpfun/market-summary", tag = "pumpfun")]
 pub async fn get_market_summary(Query(q): Query<PumpFunQuery>) -> Result<impl IntoResponse, ApiError> {
-    let limit = q.limit.unwrap_or(10);
+    let limit = q.checked_limit(10)?;
     let tokens = dexscreener_data::get_pumpfun_tokens(limit * 3).await
         .map_err(|e| ApiError::Upstream(e))?;
 
@@ -123,8 +141,8 @@ pub async fn get_market_summary(Query(q): Query<PumpFunQuery>) -> Result<impl In
 /// Bonding curve — derived from DexScreener liquidity ratio.
 #[utoipa::path(get, path = "/pumpfun/bonding-curve/{address}", tag = "pumpfun")]
 pub async fn get_bonding_curve(Path(address): Path<String>) -> Result<impl IntoResponse, ApiError> {
-    if address.len() < 32 || address.len() > 44 {
-        return Err(ApiError::BadRequest("Invalid address length".into()));
+    if !valid_token_address(&address) {
+        return Err(ApiError::BadRequest("Invalid Solana token address".into()));
     }
     let pairs = dexscreener_data::get_token_pairs(&address).await
         .map_err(|e| ApiError::Upstream(e))?;
@@ -153,7 +171,7 @@ pub async fn get_bonding_curve(Path(address): Path<String>) -> Result<impl IntoR
 /// New tokens — sorted by creation time.
 #[utoipa::path(get, path = "/pumpfun/new-tokens", tag = "pumpfun")]
 pub async fn get_new_tokens(Query(q): Query<PumpFunQuery>) -> Result<impl IntoResponse, ApiError> {
-    let limit = q.limit.unwrap_or(20);
+    let limit = q.checked_limit(20)?;
     let mut tokens = dexscreener_data::get_pumpfun_tokens(limit * 2).await
         .map_err(|e| ApiError::Upstream(e))?;
     tokens.sort_by(|a, b| b.created_at.unwrap_or(0).cmp(&a.created_at.unwrap_or(0)));
@@ -166,7 +184,7 @@ pub async fn get_new_tokens(Query(q): Query<PumpFunQuery>) -> Result<impl IntoRe
 /// Top gainers.
 #[utoipa::path(get, path = "/pumpfun/top-gainers", tag = "pumpfun")]
 pub async fn get_top_gainers(Query(q): Query<PumpFunQuery>) -> Result<impl IntoResponse, ApiError> {
-    let limit = q.limit.unwrap_or(20);
+    let limit = q.checked_limit(20)?;
     let mut tokens = dexscreener_data::get_pumpfun_tokens(limit * 2).await
         .map_err(|e| ApiError::Upstream(e))?;
     tokens.sort_by(|a, b| b.price_change_24h.unwrap_or(f64::MIN).partial_cmp(&a.price_change_24h.unwrap_or(f64::MIN)).unwrap_or(std::cmp::Ordering::Equal));
@@ -179,7 +197,7 @@ pub async fn get_top_gainers(Query(q): Query<PumpFunQuery>) -> Result<impl IntoR
 /// Top losers.
 #[utoipa::path(get, path = "/pumpfun/top-losers", tag = "pumpfun")]
 pub async fn get_top_losers(Query(q): Query<PumpFunQuery>) -> Result<impl IntoResponse, ApiError> {
-    let limit = q.limit.unwrap_or(20);
+    let limit = q.checked_limit(20)?;
     let mut tokens = dexscreener_data::get_pumpfun_tokens(limit * 2).await
         .map_err(|e| ApiError::Upstream(e))?;
     tokens.sort_by(|a, b| a.price_change_24h.unwrap_or(f64::MAX).partial_cmp(&b.price_change_24h.unwrap_or(f64::MAX)).unwrap_or(std::cmp::Ordering::Equal));
