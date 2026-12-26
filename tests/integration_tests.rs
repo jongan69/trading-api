@@ -25,6 +25,7 @@ async fn test_rate_limit_middleware_present() {
 
 /// Deterministic: large limits are capped.
 #[tokio::test]
+#[ignore = "live provider integration; explicit authorized execution only"]
 async fn test_options_endpoint_validation() {
     let (base, _h) = common::spawn_app().await;
     // Invalid symbol should still return success (empty or 400 depending on source)
@@ -32,6 +33,18 @@ async fn test_options_endpoint_validation() {
     // Either 200 (no options found) or 400/502 (upstream failure) — both are valid
     let status = res.status().as_u16();
     assert!(status == 200 || status >= 400, "unexpected status {}", status);
+}
+
+/// Deterministic: explicit no-symbol request rejects before any provider call.
+#[tokio::test]
+async fn test_options_missing_symbols_is_structured_error() {
+    let (base, _h) = common::spawn_app().await;
+    let res = reqwest::get(format!("{base}/options/recommendations?symbols_source=manual"))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), 400);
+    let body: serde_json::Value = res.json().await.unwrap();
+    assert_eq!(body["code"], "BAD_REQUEST");
 }
 
 #[tokio::test]

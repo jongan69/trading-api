@@ -281,6 +281,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_hyperliquid_data_source_creation() {
         let result = HyperliquidDataSource::new().await;
         match result {
@@ -290,6 +291,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_all_markets() {
         let hyperliquid_result = HyperliquidDataSource::new().await;
         

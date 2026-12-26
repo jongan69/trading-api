@@ -583,6 +583,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_tickers_with_empty_pairs() {
         let data_source = KrakenDataSource::new_async().await.unwrap();
         // Test that empty pairs now returns default pairs instead of error
@@ -599,6 +600,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_system_status() {
         let data_source = KrakenDataSource::new_async().await.unwrap();
         let result = data_source.get_system_status().await;
@@ -606,6 +608,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_server_time() {
         let data_source = KrakenDataSource::new_async().await.unwrap();
         let result = data_source.get_server_time().await;
