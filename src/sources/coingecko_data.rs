@@ -559,6 +559,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_top_coins_function() {
         // Test the convenience function
         let result = get_top_coins(3).await;
@@ -583,6 +584,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_trending_coins_function() {
         let result = get_trending_coins().await;
         match result {
@@ -605,6 +607,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_market_overview_function() {
         let result = get_market_overview().await;
         match result {
@@ -623,6 +626,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_simple_price_function() {
         let ids = vec!["bitcoin".to_string(), "ethereum".to_string()];
         let vs_currencies = vec!["usd".to_string()];
@@ -650,6 +654,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "live provider integration; explicit authorized execution only"]
     async fn test_get_trending_cryptos_function() {
         let result = get_trending_cryptos().await;
         match result {

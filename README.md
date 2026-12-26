@@ -289,7 +289,7 @@ pip install -r requirements.txt
 ## 🧪 Testing
 
 ```bash
-# Test Rust API
+# Test Rust API (deterministic; live provider tests are opt-in)
 cargo test
 
 # Test MCP server integration
